@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Compass, PlusCircle, LogOut, LayoutDashboard, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { resolveAssetUrl } from '../services/api';
 
 const Navbar = () => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -57,11 +58,7 @@ const Navbar = () => {
                     <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 overflow-hidden flex-shrink-0 group-hover:border-sky-400 transition">
                       {user?.profilePhoto ? (
                         <img
-                          src={
-                            user.profilePhoto.startsWith('http')
-                              ? user.profilePhoto
-                              : `${(import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace('/api', '')}${user.profilePhoto.startsWith('/') ? '' : '/'}${user.profilePhoto}`
-                          }
+                          src={resolveAssetUrl(user.profilePhoto)}
                           alt={user?.name || 'Profile'}
                           className="w-full h-full object-cover"
                         />

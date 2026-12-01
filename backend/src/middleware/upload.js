@@ -3,13 +3,23 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
+const isServerlessDeployment = () => Boolean(process.env.VERCEL);
+
 // Dedicated local directory for profile uploads
 const UPLOAD_DIR = path.join(__dirname, '../../uploads/profiles');
 
-// Ensure upload directory exists
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-}
+const ensureUploadDir = () => {
+  if (isServerlessDeployment()) {
+    return false;
+  }
+  if (!fs.existsSync(UPLOAD_DIR)) {
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  }
+  return true;
+};
+
+// Ensure upload directory exists only in non-serverless environments
+ensureUploadDir();
 
 // Allowed MIME types and mapping to safe extension
 const ALLOWED_MIME_TYPES = {
@@ -58,6 +68,15 @@ const uploadFields = upload.fields([
 ]);
 
 const uploadProfilePhoto = (req, res, next) => {
+  if (isServerlessDeployment()) {
+    return res.status(501).json({
+      success: false,
+      code: 'PHOTO_UPLOAD_UNSUPPORTED',
+      message: 'Profile photo upload is disabled in serverless production because local disk storage is not persistent without external object storage.',
+    });
+  }
+
+  ensureUploadDir();
   uploadFields(req, res, (err) => {
     if (err) {
       return next(err);
@@ -76,4 +95,5 @@ const uploadProfilePhoto = (req, res, next) => {
 module.exports = {
   uploadProfilePhoto,
   UPLOAD_DIR,
+  isServerlessDeployment,
 };

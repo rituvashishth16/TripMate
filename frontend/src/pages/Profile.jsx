@@ -15,18 +15,12 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { resolveAssetUrl } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 
 // Helper to resolve full photo URL from relative backend path
-export const getProfilePhotoUrl = (photoPath) => {
-  if (!photoPath) return null;
-  if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) {
-    return photoPath;
-  }
-  const backendBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace('/api', '');
-  return `${backendBase}${photoPath.startsWith('/') ? '' : '/'}${photoPath}`;
-};
+export const getProfilePhotoUrl = resolveAssetUrl;
 
 const Profile = () => {
   const { user, updateProfile, uploadPhoto, loading: authLoading } = useAuth();

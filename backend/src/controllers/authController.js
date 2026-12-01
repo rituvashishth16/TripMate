@@ -272,6 +272,14 @@ const updateProfile = async (req, res, next) => {
  */
 const uploadPhoto = async (req, res, next) => {
   try {
+    if (process.env.VERCEL) {
+      return res.status(501).json({
+        success: false,
+        code: 'PHOTO_UPLOAD_UNSUPPORTED',
+        message: 'Profile photo upload is disabled in serverless production because local disk storage is not persistent without external object storage.',
+      });
+    }
+
     if (!req.file) {
       return res.status(400).json({
         success: false,

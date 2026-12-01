@@ -2,15 +2,40 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 
-const path = require('path');
-
+const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const tripRoutes = require('./routes/tripRoutes');
 const destinationRoutes = require('./routes/destinationRoutes');
 const weatherRoutes = require('./routes/weatherRoutes');
 const errorHandler = require('./middleware/errorHandler');
+const { isServerlessDeployment, UPLOAD_DIR } = require('./middleware/upload');
 
 const app = express();
+
+const getAllowedOrigins = () => {
+  const origins = new Set(['http://localhost:5173']);
+
+  if (process.env.CLIENT_URL) {
+    process.env.CLIENT_URL.split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .forEach((origin) => origins.add(origin));
+  }
+
+  for (const hostVar of [
+    'VERCEL_URL',
+    'VERCEL_BRANCH_URL',
+    'VERCEL_PROJECT_PRODUCTION_URL',
+  ]) {
+    const host = process.env[hostVar];
+    if (host && host.trim()) {
+      const normalized = host.trim().replace(/^https?:\/\//, '');
+      origins.add(`https://${normalized}`);
+    }
+  }
+
+  return origins;
+};
 
 // Security middleware - permit cross-origin image loading
 app.use(
@@ -22,13 +47,24 @@ app.use(
 // CORS configuration
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: (requestOrigin, callback) => {
+      if (!requestOrigin) {
+        return callback(null, true);
+      }
+      const allowedOrigins = getAllowedOrigins();
+      if (allowedOrigins.has(requestOrigin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   })
 );
 
-// Serve profile uploads statically
-app.use('/uploads/profiles', express.static(path.join(__dirname, '../uploads/profiles')));
+// Serve profile uploads statically only when running with local disk storage
+if (!isServerlessDeployment()) {
+  app.use('/uploads/profiles', express.static(UPLOAD_DIR));
+}
 
 // Body parsers
 app.use(express.json());
@@ -43,11 +79,21 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Ensure MongoDB connection is initialized cleanly on serverless cold starts
+const ensureDatabaseConnection = async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 // API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/trips', tripRoutes);
-app.use('/api/destinations', destinationRoutes);
-app.use('/api/weather', weatherRoutes);
+app.use('/api/auth', ensureDatabaseConnection, authRoutes);
+app.use('/api/trips', ensureDatabaseConnection, tripRoutes);
+app.use('/api/destinations', ensureDatabaseConnection, destinationRoutes);
+app.use('/api/weather', ensureDatabaseConnection, weatherRoutes);
 
 // 404 handler for unmatched routes
 app.use((req, res) => {
