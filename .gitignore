@@ -33,3 +33,13 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Internal development planning
+.planning/
+
+# Personal user uploads
+backend/uploads/
+
+# Additional environment files
+.env.*
+!.env.example
